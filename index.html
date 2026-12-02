@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home Living Dex</title>
+<style>
+  :root{
+    --bg:#12141a; --panel:#1b1e27; --line:#2a2f3c; --text:#e8eaf0; --muted:#8b92a5;
+    --accent:#5b8cff; --gold:#f5c542; --goldbg:#2a2515; --ok:#3ecf8e;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 12px}
+  .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1000px;margin:0 auto}
+  h1{font-size:18px;margin:0 auto 0 0}
+  input,select,button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+  button{cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  #status{font-size:12px;color:var(--muted);padding:4px 8px;border:1px solid var(--line);border-radius:999px}
+  #status.ok{color:var(--ok)} #status.err{color:#ff6b6b}
+  .bars{max-width:1000px;margin:8px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .bar{font-size:12px;color:var(--muted)}
+  .bar .track{height:8px;background:var(--bg);border-radius:99px;overflow:hidden;margin-top:3px;border:1px solid var(--line)}
+  .bar .fill{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .bar.shiny .fill{background:var(--gold)}
+  main{max-width:1000px;margin:12px auto 80px;padding:0 8px}
+  .group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px;scroll-margin-top:230px}
+  .group.hidden{display:none}
+  .cell{position:relative;display:flex;flex-direction:column;align-items:center;padding:4px 2px 6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:inherit;min-width:0}
+  .cell.s{background:var(--goldbg);border-color:#4a3f1c}
+  .cell img{width:100%;max-width:96px;aspect-ratio:1;image-rendering:pixelated;filter:grayscale(1) brightness(.55);opacity:.7;transition:filter .15s}
+  .cell.on img{filter:none;opacity:1}
+  .cell.on{border-color:var(--ok)}
+  .cell.s.on{border-color:var(--gold)}
+  .num{font-size:10px;color:var(--muted)}
+  .name{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .star{position:absolute;top:2px;left:4px;font-size:11px;color:var(--gold)}
+  .tick{position:absolute;top:2px;right:4px;font-size:12px;color:var(--ok);opacity:0}
+  .cell.on .tick{opacity:1}
+  .cell.empty{visibility:hidden}
+  .cell.match{outline:2px solid var(--accent)}
+  .fb{display:none;width:100%;max-width:96px;aspect-ratio:1;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:20px;color:var(--muted);line-height:1.1;overflow:hidden}
+  .fb.sm{font-size:11px}
+  .cell.noimg img{display:none}
+  .cell.noimg .fb{display:flex}
+  .cell.noimg.on .fb{color:var(--text)}
+  .sect{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:22px 2px 8px;padding-top:12px;border-top:1px solid var(--line)}
+  .sect h2{margin:0;font-size:16px}
+  .sect .cnt{font-size:12px;color:var(--muted)}
+  @media (max-width:520px){.name{font-size:9px}.num{font-size:9px}.top h1{width:100%}}
+  #tip{position:fixed;z-index:50;pointer-events:none;background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.5;display:none;max-width:240px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  #tip b{color:var(--gold)}
+  #info{max-width:1000px;margin:8px auto 0;padding:8px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--bg);display:none;font-size:13px}
+  #info .locs{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px}
+  #info .s{color:var(--gold)}
+  #info .close{float:right;border:0;background:none;padding:0 4px;color:var(--muted);cursor:pointer;font-size:16px}
+  dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:420px}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog input{width:100%;margin:6px 0 12px}
+  dialog p{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Home Living Dex</h1>
+    <input id="search" type="search" placeholder="Name or #" size="10">
+    <select id="gen"><option value="">Jump to gen…</option></select>
+    <select id="layout" title="How your boxes are arranged in HOME">
+      <option value="alt">Boxes: alternating rows</option>
+      <option value="sep">Boxes: shinies in separate boxes</option>
+    </select>
+    <label><input id="hideDone" type="checkbox" style="width:auto;margin:0"> Hide complete</label>
+    <button id="syncBtn">Sync setup</button>
+    <span id="status">Local only</span>
+  </div>
+  <div class="bars">
+    <div class="bar" id="barN">Dex normal <span></span><div class="track"><div class="fill"></div></div></div>
+    <div class="bar shiny" id="barS">Dex shiny <span></span><div class="track"><div class="fill"></div></div></div>
+  </div>
+  <div class="bars" style="margin-top:6px">
+    <div class="bar" id="barXN">Other forms · normal <span></span><div class="track"><div class="fill"></div></div></div>
+    <div class="bar shiny" id="barXS">Other forms · shiny <span></span><div class="track"><div class="fill"></div></div></div>
+  </div>
+  <div id="info"></div>
+</header>
+<div id="tip"></div>
+<main id="grid"></main>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h3 style="margin-top:0">Cloud sync</h3>
+    <p>Enter the secret token you set on your Cloudflare Worker. It's stored only in this browser. Leave blank to stay local-only.</p>
+    <input id="token" type="password" placeholder="Secret token" autocomplete="off">
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button value="cancel">Cancel</button>
+      <button id="saveTok" value="ok">Save &amp; sync</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script>
+const TOTAL = 1025, PER_ROW = 6;
+const SPR = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/";
+const GENS = [["Gen 1 Kanto",1],["Gen 2 Johto",152],["Gen 3 Hoenn",252],["Gen 4 Sinnoh",387],["Gen 5 Unova",494],["Gen 6 Kalos",650],["Gen 7 Alola",722],["Gen 8 Galar/Hisui",810],["Gen 9 Paldea",906]];
+const API = (window.CONFIG && window.CONFIG.API_URL || "").replace(/\/$/, "");
+
+const state = { n:new Set(), s:new Set(), updated:0 };
+let names = [];
+
+// ---------- storage ----------
+function loadLocal(){
+  try{
+    const d = JSON.parse(localStorage.getItem("dex-v1")||"null");
+    if(d){ state.n=new Set(d.n); state.s=new Set(d.s); state.updated=d.updated||0; }
+  }catch{}
+}
+function saveLocal(){
+  localStorage.setItem("dex-v1", JSON.stringify(serialize()));
+}
+function serialize(){ return { n:[...state.n].sort((a,b)=>a-b), s:[...state.s].sort((a,b)=>a-b), updated:state.updated }; }
+
+// ---------- names ----------
+async function loadNames(){
+  try{
+    const c = JSON.parse(localStorage.getItem("dex-names")||"null");
+    if(c && c.length===TOTAL) return c;
+  }catch{}
+  try{
+    const r = await fetch(`https://pokeapi.co/api/v2/pokemon-species?limit=${TOTAL}`);
+    const j = await r.json();
+    const list = j.results.map(p=>p.name.split("-").map(w=>w[0].toUpperCase()+w.slice(1)).join(" "));
+    if(list.length===TOTAL) localStorage.setItem("dex-names", JSON.stringify(list));
+    return list;
+  }catch{ return []; }
+}
+
+// ---------- HOME box locations (boxes are 6 wide x 5 tall = 30 slots) ----------
+const BOX_W = 6, BOX_H = 5, BOX_SIZE = BOX_W*BOX_H;
+let layout = localStorage.getItem("dex-layout")==="sep" ? "sep" : "alt";
+// Extra forms stored after the main dex. Each section starts on a fresh row.
+// Ids: Unown 2001-2028, Vivillon 3001-3020 (kept out of 1-1025 so the main dex totals stay clean).
+const UNOWN = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ","!","?"].map(c=>({name:c, slug:c==="!"?"exclamation":c==="?"?"question":c.toLowerCase()}));
+const VIVILLON = [["Meadow",""],["Polar","polar"],["Tundra","tundra"],["Continental","continental"],["Garden","garden"],["Elegant","elegant"],["Icy Snow","icy-snow"],["Modern","modern"],["Marine","marine"],["Archipelago","archipelago"],["High Plains","high-plains"],["Sandstorm","sandstorm"],["River","river"],["Monsoon","monsoon"],["Savanna","savanna"],["Sun","sun"],["Ocean","ocean"],["Jungle","jungle"],["Fancy","fancy"],["Poké Ball","poke-ball"]].map(([name,slug])=>({name,slug}));
+// Other forms (no gender forms; battle-only forms like Megas/Gmax/Zen Mode are left out).
+// api = PokeAPI form/pokemon name(s) used to look up the sprite at runtime.
+const cap = s => s.replace(/(^|[\s-])\w/g, m=>m.toUpperCase());
+const reg = (prefix, rows) => rows.map(([sp,dex,api])=>({ name:`${prefix} ${sp}`, short:sp, dex, api:[].concat(api) }));
+const frm = rows => rows.map(([name,dex,api])=>({ name, dex, api:[].concat(api) }));
+const ALOLA = reg("Alolan", [["Rattata",19,"rattata-alola"],["Raticate",20,"raticate-alola"],["Raichu",26,"raichu-alola"],["Sandshrew",27,"sandshrew-alola"],["Sandslash",28,"sandslash-alola"],["Vulpix",37,"vulpix-alola"],["Ninetales",38,"ninetales-alola"],["Diglett",50,"diglett-alola"],["Dugtrio",51,"dugtrio-alola"],["Meowth",52,"meowth-alola"],["Persian",53,"persian-alola"],["Geodude",74,"geodude-alola"],["Graveler",75,"graveler-alola"],["Golem",76,"golem-alola"],["Grimer",88,"grimer-alola"],["Muk",89,"muk-alola"],["Exeggutor",103,"exeggutor-alola"],["Marowak",105,"marowak-alola"]]);
+const GALAR = reg("Galarian", [["Meowth",52,"meowth-galar"],["Ponyta",77,"ponyta-galar"],["Rapidash",78,"rapidash-galar"],["Slowpoke",79,"slowpoke-galar"],["Slowbro",80,"slowbro-galar"],["Farfetch'd",83,"farfetchd-galar"],["Weezing",110,"weezing-galar"],["Mr. Mime",122,"mr-mime-galar"],["Articuno",144,"articuno-galar"],["Zapdos",145,"zapdos-galar"],["Moltres",146,"moltres-galar"],["Slowking",199,"slowking-galar"],["Corsola",222,"corsola-galar"],["Zigzagoon",263,"zigzagoon-galar"],["Linoone",264,"linoone-galar"],["Darumaka",554,"darumaka-galar"],["Darmanitan",555,["darmanitan-galar","darmanitan-galar-standard"]],["Yamask",562,"yamask-galar"],["Stunfisk",618,"stunfisk-galar"]]);
+const HISUI = reg("Hisuian", [["Growlithe",58,"growlithe-hisui"],["Arcanine",59,"arcanine-hisui"],["Voltorb",100,"voltorb-hisui"],["Electrode",101,"electrode-hisui"],["Typhlosion",157,"typhlosion-hisui"],["Qwilfish",211,"qwilfish-hisui"],["Sneasel",215,"sneasel-hisui"],["Samurott",503,"samurott-hisui"],["Lilligant",549,"lilligant-hisui"],["Zorua",570,"zorua-hisui"],["Zoroark",571,"zoroark-hisui"],["Braviary",628,"braviary-hisui"],["Sliggoo",705,"sliggoo-hisui"],["Goodra",706,"goodra-hisui"],["Avalugg",713,"avalugg-hisui"],["Decidueye",724,"decidueye-hisui"]]);
+const PALDEA = [
+  { name:"Paldean Tauros (Combat)", short:"Tauros Combat", dex:128, api:["tauros-paldea-combat-breed"] },
+  { name:"Paldean Tauros (Blaze)",  short:"Tauros Blaze",  dex:128, api:["tauros-paldea-blaze-breed"] },
+  { name:"Paldean Tauros (Aqua)",   short:"Tauros Aqua",   dex:128, api:["tauros-paldea-aqua-breed"] },
+  { name:"Paldean Wooper",          short:"Wooper",        dex:194, api:["wooper-paldea"] },
+];
+const FURFROU = frm(["Heart","Star","Diamond","Debutante","Matron","Dandy","La Reine","Kabuki","Pharaoh"].map(t=>[`Furfrou ${t}`,676,`furfrou-${t.toLowerCase().replace(" ","-")}`]));
+const CREAMS = [["Vanilla Cream","vanilla-cream"],["Ruby Cream","ruby-cream"],["Matcha Cream","matcha-cream"],["Mint Cream","mint-cream"],["Lemon Cream","lemon-cream"],["Salted Cream","salted-cream"],["Ruby Swirl","ruby-swirl"],["Caramel Swirl","caramel-swirl"],["Rainbow Swirl","rainbow-swirl"]];
+const SWEETS = ["Strawberry","Berry","Love","Star","Clover","Flower","Ribbon"];
+// the sprite shown is the cream's; the sweet is in the label
+const ALCREMIE = CREAMS.flatMap(([c,slug])=>SWEETS.map(s=>({ name:`Alcremie ${c} · ${s}`, short:`${c.replace(" Cream","").replace(" Swirl"," Swirl")} ${s}`, dex:869, api:[`alcremie-${slug}`] })));
+const TYPES = ["fighting","flying","poison","ground","rock","bug","ghost","steel","fire","water","grass","electric","psychic","ice","dragon","dark","fairy"];
+const OTHER = frm([
+  ["Deoxys Attack",386,"deoxys-attack"],["Deoxys Defense",386,"deoxys-defense"],["Deoxys Speed",386,"deoxys-speed"],
+  ["Burmy Sandy Cloak",412,"burmy-sandy"],["Burmy Trash Cloak",412,"burmy-trash"],
+  ["Wormadam Sandy Cloak",413,"wormadam-sandy"],["Wormadam Trash Cloak",413,"wormadam-trash"],
+  ["Shellos East Sea",422,"shellos-east"],["Gastrodon East Sea",423,"gastrodon-east"],
+  ["Rotom Heat",479,"rotom-heat"],["Rotom Wash",479,"rotom-wash"],["Rotom Frost",479,"rotom-frost"],["Rotom Fan",479,"rotom-fan"],["Rotom Mow",479,"rotom-mow"],
+  ["Dialga Origin",483,"dialga-origin"],["Palkia Origin",484,"palkia-origin"],["Giratina Origin",487,"giratina-origin"],["Shaymin Sky",492,"shaymin-sky"],
+  ...TYPES.map(t=>[`Arceus ${cap(t)}`,493,`arceus-${t}`]),
+  ["Basculin Blue-Striped",550,"basculin-blue-striped"],["Basculin White-Striped",550,"basculin-white-striped"],
+  ["Deerling Summer",585,"deerling-summer"],["Deerling Autumn",585,"deerling-autumn"],["Deerling Winter",585,"deerling-winter"],
+  ["Sawsbuck Summer",586,"sawsbuck-summer"],["Sawsbuck Autumn",586,"sawsbuck-autumn"],["Sawsbuck Winter",586,"sawsbuck-winter"],
+  ["Tornadus Therian",641,"tornadus-therian"],["Thundurus Therian",642,"thundurus-therian"],["Landorus Therian",645,"landorus-therian"],
+  ["Kyurem Black",646,"kyurem-black"],["Kyurem White",646,"kyurem-white"],["Keldeo Resolute",647,"keldeo-resolute"],
+  ["Genesect Douse Drive",649,"genesect-douse"],["Genesect Shock Drive",649,"genesect-shock"],["Genesect Burn Drive",649,"genesect-burn"],["Genesect Chill Drive",649,"genesect-chill"],
+  ...["Yellow","Orange","Blue","White"].map(c=>[`Flabébé ${c}`,669,`flabebe-${c.toLowerCase()}`]),
+  ...["Yellow","Orange","Blue","White"].map(c=>[`Floette ${c}`,670,`floette-${c.toLowerCase()}`]),
+  ...["Yellow","Orange","Blue","White"].map(c=>[`Florges ${c}`,671,`florges-${c.toLowerCase()}`]),
+  ["Pumpkaboo Small",710,"pumpkaboo-small"],["Pumpkaboo Large",710,"pumpkaboo-large"],["Pumpkaboo Super",710,"pumpkaboo-super"],
+  ["Gourgeist Small",711,"gourgeist-small"],["Gourgeist Large",711,"gourgeist-large"],["Gourgeist Super",711,"gourgeist-super"],
+  ["Xerneas Active",716,"xerneas-active"],
+  ["Zygarde 10%",718,["zygarde-10","zygarde-10-power-construct"]],["Zygarde Complete",718,["zygarde-complete"]],
+  ["Hoopa Unbound",720,"hoopa-unbound"],
+  ["Oricorio Pom-Pom",741,"oricorio-pom-pom"],["Oricorio Pa'u",741,"oricorio-pau"],["Oricorio Sensu",741,"oricorio-sensu"],
+  ["Lycanroc Midnight",745,"lycanroc-midnight"],["Lycanroc Dusk",745,"lycanroc-dusk"],
+  ...TYPES.map(t=>[`Silvally ${cap(t)}`,773,`silvally-${t}`]),
+  ...["Red","Orange","Yellow","Green","Blue","Indigo","Violet"].map(c=>[`Minior ${c} Core`,774,`minior-${c.toLowerCase()}`]),
+  ["Necrozma Dusk Mane",800,"necrozma-dusk"],["Necrozma Dawn Wings",800,"necrozma-dawn"],
+  ["Magearna Original Color",801,"magearna-original"],
+  ["Toxtricity Low Key",849,["toxtricity-low-key"]],
+  ["Sinistea Antique",854,"sinistea-antique"],["Polteageist Antique",855,"polteageist-antique"],
+  ["Eiscue Noice Face",875,["eiscue-noice","eiscue-noice-face"]],
+  ["Zacian Crowned Sword",888,"zacian-crowned"],["Zamazenta Crowned Shield",889,"zamazenta-crowned"],
+  ["Urshifu Rapid Strike",892,"urshifu-rapid-strike"],["Zarude Dada",893,"zarude-dada"],
+  ["Calyrex Ice Rider",898,"calyrex-ice"],["Calyrex Shadow Rider",898,"calyrex-shadow"],
+  ["Ursaluna Bloodmoon",901,"ursaluna-bloodmoon"],["Enamorus Therian",905,"enamorus-therian"],
+  ["Maushold Family of Three",925,"maushold-family-of-three"],
+  ["Squawkabilly Blue",931,"squawkabilly-blue-plumage"],["Squawkabilly Yellow",931,"squawkabilly-yellow-plumage"],["Squawkabilly White",931,"squawkabilly-white-plumage"],
+  ["Tatsugiri Droopy",978,"tatsugiri-droopy"],["Tatsugiri Stretchy",978,"tatsugiri-stretchy"],
+  ["Dudunsparce Three-Segment",982,"dudunsparce-three-segment"],["Gimmighoul Roaming",999,"gimmighoul-roaming"],
+  ["Poltchageist Artisan",1012,"poltchageist-artisan"],["Sinistcha Masterpiece",1013,"sinistcha-masterpiece"],
+  ["Ogerpon Wellspring Mask",1017,"ogerpon-wellspring-mask"],["Ogerpon Hearthflame Mask",1017,"ogerpon-hearthflame-mask"],["Ogerpon Cornerstone Mask",1017,"ogerpon-cornerstone-mask"],
+]).sort((a,b)=>a.dex-b.dex);
+
+const EXTRAS = [
+  { key:"unown", label:"Unown", title:"Unown forms", base:2001, dex:201, items:UNOWN },
+  { key:"viv", label:"Vivillon", title:"Vivillon patterns", base:3001, dex:666, items:VIVILLON },
+  { key:"alola", label:"", title:"Alolan forms", base:4001, items:ALOLA },
+  { key:"galar", label:"", title:"Galarian forms", base:4101, items:GALAR },
+  { key:"hisui", label:"", title:"Hisuian forms", base:4201, items:HISUI },
+  { key:"paldea", label:"", title:"Paldean forms", base:4301, items:PALDEA },
+  { key:"furfrou", label:"", title:"Furfrou trims", base:4401, items:FURFROU },
+  { key:"alcremie", label:"", title:"Alcremie (9 creams × 7 sweets)", base:4501, items:ALCREMIE },
+  { key:"other", label:"", title:"Other forms", base:4601, items:OTHER },
+];
+const EXTRA_TOTAL = EXTRAS.reduce((a,x)=>a+x.items.length,0);
+let nextSlot = Math.ceil(TOTAL/PER_ROW)*PER_ROW;
+EXTRAS.forEach(x=>{ x.slotStart = nextSlot; nextSlot += Math.ceil(x.items.length/PER_ROW)*PER_ROW; });
+const TOTAL_SLOTS = nextSlot;
+function extraOf(id){ for(const x of EXTRAS){ const k=id-x.base; if(k>=0&&k<x.items.length) return [x,k]; } return null; }
+function meta(id){
+  if(id>=1&&id<=TOTAL) return { name:names[id-1]||"", num:String(id).padStart(4,"0"), file:String(id), short:"#"+id };
+  const e = extraOf(id); if(!e) return null;
+  const [x,k]=e, it=x.items[k], dex = it.dex ?? x.dex;
+  return {
+    name: x.label ? `${x.label} ${it.name}` : it.name,
+    num: String(dex).padStart(4,"0"),
+    file: it.api ? null : (it.slug ? `${dex}-${it.slug}` : String(dex)),
+    api: it.api || null,
+    short: it.short || it.name,
+  };
+}
+function slotOf(id){
+  if(id>=1&&id<=TOTAL) return id-1;
+  const e = extraOf(id); return e ? e[0].slotStart+e[1] : -1;
+}
+const groupEl = id => document.getElementById("g"+Math.floor(slotOf(id)/PER_ROW));
+
+function locate(id, shiny){
+  const slot = slotOf(id), col = slot%PER_ROW+1;
+  if(layout==="alt"){
+    // each group of 6 takes two rows: normal row, then shiny row; rows flow continuously across boxes
+    const r = Math.floor(slot/PER_ROW)*2 + (shiny?1:0);
+    return { box:Math.floor(r/BOX_H)+1, row:r%BOX_H+1, col };
+  }
+  // separate: all normals fill boxes in order, then all shinies fill the boxes after them
+  const normalBoxes = Math.ceil(TOTAL_SLOTS/BOX_SIZE);
+  return { box:Math.floor(slot/BOX_SIZE)+1+(shiny?normalBoxes:0), row:Math.floor((slot%BOX_SIZE)/BOX_W)+1, col };
+}
+const fmtLoc = l => `Box ${l.box} · Row ${l.row} · Col ${l.col}`;
+
+const tip = document.getElementById("tip");
+function showTip(c, x, y){
+  const id=+c.dataset.id, shiny=c.dataset.s==="1";
+  const l = locate(id, shiny);
+  const m = meta(id);
+  tip.innerHTML = `<b>#${m.num} ${m.name}</b>${shiny?" ★ shiny":""}<br>${fmtLoc(l)}`;
+  tip.style.display="block";
+  const w=tip.offsetWidth, h=tip.offsetHeight;
+  tip.style.left = Math.min(x+14, innerWidth-w-8)+"px";
+  tip.style.top = (y+h+24>innerHeight ? y-h-14 : y+16)+"px";
+}
+// ---------- render ----------
+const grid = document.getElementById("grid");
+grid.addEventListener("mousemove", e=>{
+  const c = e.target.closest(".cell");
+  if(!c||c.disabled) tip.style.display="none"; else showTip(c, e.clientX, e.clientY);
+});
+grid.addEventListener("mouseleave", ()=>{ tip.style.display="none"; });
+window.addEventListener("scroll", ()=>{ tip.style.display="none"; }, {passive:true});
+function cell(id, shiny){
+  const b = document.createElement("button");
+  b.type="button";
+  b.className = "cell"+(shiny?" s":"");
+  const m = id ? meta(id) : null;
+  if(!m){ b.className+=" empty"; b.disabled=true; return b; }
+  b.dataset.id=id; b.dataset.s = shiny?1:0;
+  b.setAttribute("aria-label", `#${m.num} ${m.name}${shiny?" shiny":""}`);
+  b.innerHTML = `${shiny?'<span class="star">★</span>':''}<span class="tick">✔</span>
+    <img loading="lazy" alt="" ${m.file?`src="${SPR}${shiny?"shiny/":""}${m.file}.png"`:""}>
+    <span class="fb${m.short.length>8?" sm":""}">${m.short}</span>
+    <span class="num">#${m.num}</span><span class="name">${m.name}</span>`;
+  if((shiny?state.s:state.n).has(id)) b.classList.add("on");
+  if(m.api) sprObs.observe(b.querySelector("img"));
+  return b;
+}
+
+// Sprites for the "other forms" are looked up from PokeAPI the first time they scroll into view, then cached.
+const SPR_CACHE = (()=>{ try{ return JSON.parse(localStorage.getItem("dex-spr-v1")||"{}"); }catch{ return {}; } })();
+const sprPending = {};
+let sprSaveT;
+function resolveSprite(cands){
+  const key = cands[0];
+  if(SPR_CACHE[key]) return Promise.resolve(SPR_CACHE[key]);
+  if(sprPending[key]) return sprPending[key];
+  return sprPending[key] = (async()=>{
+    for(const c of cands) for(const ep of ["pokemon-form","pokemon"]){
+      try{
+        const r = await fetch(`https://pokeapi.co/api/v2/${ep}/${c}`);
+        if(!r.ok) continue;
+        const sp = (await r.json()).sprites || {};
+        const out = [sp.front_default||null, sp.front_shiny||null];
+        if(out[0]||out[1]){
+          SPR_CACHE[key]=out;
+          clearTimeout(sprSaveT);
+          sprSaveT=setTimeout(()=>{ try{ localStorage.setItem("dex-spr-v1",JSON.stringify(SPR_CACHE)); }catch{} },500);
+          return out;
+        }
+      }catch{}
+    }
+    return null;
+  })();
+}
+const sprObs = new IntersectionObserver(entries=>{
+  entries.forEach(async en=>{
+    if(!en.isIntersecting) return;
+    const img = en.target; sprObs.unobserve(img);
+    const c = img.closest(".cell"); if(!c) return;
+    const m = meta(+c.dataset.id);
+    const res = m && await resolveSprite(m.api);
+    const url = res && res[c.dataset.s==="1"?1:0];
+    if(url) img.src = url; else c.classList.add("noimg");
+  });
+},{rootMargin:"400px"});
+// if a sprite is missing, show the form's label instead of a broken image
+grid.addEventListener("error", e=>{
+  if(e.target.tagName==="IMG") e.target.closest(".cell")?.classList.add("noimg");
+}, true);
+function addGroup(frag, g, ids){
+  const div = document.createElement("div");
+  div.className="group"; div.dataset.g=g; div.dataset.ids=ids.filter(Boolean).join(","); div.id="g"+g;
+  for(let i=0;i<PER_ROW;i++) div.appendChild(cell(ids[i],false));
+  for(let i=0;i<PER_ROW;i++) div.appendChild(cell(ids[i],true));
+  frag.appendChild(div);
+}
+function render(){
+  grid.innerHTML="";
+  const frag = document.createDocumentFragment();
+  const groups = Math.ceil(TOTAL/PER_ROW);
+  for(let g=0; g<groups; g++){
+    const ids=[]; for(let i=0;i<PER_ROW;i++){ const id=g*PER_ROW+i+1; ids.push(id<=TOTAL?id:0); }
+    addGroup(frag,g,ids);
+  }
+  EXTRAS.forEach(x=>{
+    const h = document.createElement("div");
+    h.className="sect"; h.innerHTML=`<h2>${x.title}</h2><span class="cnt" data-x="${x.key}"></span>`;
+    frag.appendChild(h);
+    const n = x.items.length, first = x.slotStart/PER_ROW;
+    for(let j=0;j<Math.ceil(n/PER_ROW);j++){
+      const ids=[]; for(let i=0;i<PER_ROW;i++){ const k=j*PER_ROW+i; ids.push(k<n?x.base+k:0); }
+      addGroup(frag, first+j, ids);
+    }
+  });
+  grid.appendChild(frag);
+  applyHide(); updateBars();
+}
+grid.addEventListener("click", e=>{
+  const c = e.target.closest(".cell"); if(!c||c.disabled) return;
+  const id = +c.dataset.id, set = c.dataset.s==="1"?state.s:state.n;
+  set.has(id)?set.delete(id):set.add(id);
+  c.classList.toggle("on");
+  state.updated = Date.now();
+  saveLocal(); updateBars(); applyHide(c.closest(".group")); schedulePush();
+});
+
+function updateBars(){
+  const set=(id,n,total=TOTAL)=>{
+    const el=document.getElementById(id);
+    el.querySelector("span").textContent=`${n} / ${total} (${(n/total*100).toFixed(1)}%)`;
+    el.querySelector(".fill").style.width=(n/total*100)+"%";
+  };
+  const dexCount = set_ => { let c=0; set_.forEach(i=>{ if(i<=TOTAL) c++; }); return c; };
+  set("barN",dexCount(state.n)); set("barS",dexCount(state.s));
+  let xn=0, xs=0;
+  EXTRAS.forEach(x=>{
+    let n=0,s=0; for(let k=0;k<x.items.length;k++){ if(state.n.has(x.base+k)) n++; if(state.s.has(x.base+k)) s++; }
+    xn+=n; xs+=s;
+    const el = grid.querySelector(`.cnt[data-x="${x.key}"]`);
+    if(el) el.textContent = `${n}/${x.items.length} normal · ★ ${s}/${x.items.length} shiny`;
+  });
+  set("barXN",xn,EXTRA_TOTAL); set("barXS",xs,EXTRA_TOTAL);
+}
+function groupDone(el){
+  const ids = el.dataset.ids.split(",").map(Number);
+  return ids.every(id=>state.n.has(id)&&state.s.has(id));
+}
+function applyHide(only){
+  const hide = document.getElementById("hideDone").checked;
+  const groups = only?[only]:grid.querySelectorAll(".group");
+  groups.forEach(el=>el.classList.toggle("hidden", hide && groupDone(el)));
+}
+document.getElementById("hideDone").addEventListener("change",()=>applyHide());
+
+// ---------- search / jump ----------
+const search = document.getElementById("search");
+const info = document.getElementById("info");
+let foundId = 0;
+function showInfo(id){
+  foundId = id;
+  if(!id){ info.style.display="none"; return; }
+  const n = locate(id,false), s = locate(id,true), m = meta(id);
+  info.innerHTML = `<button class="close" aria-label="Close">×</button>
+    <b>#${m.num} ${m.name}</b>
+    <div class="locs"><span>Normal: <b>${fmtLoc(n)}</b></span><span class="s">★ Shiny: <b>${fmtLoc(s)}</b></span></div>`;
+  info.style.display="block";
+}
+info.addEventListener("click", e=>{ if(e.target.closest(".close")){ showInfo(0); search.value=""; grid.querySelectorAll(".match").forEach(x=>x.classList.remove("match")); } });
+search.addEventListener("input", ()=>{
+  grid.querySelectorAll(".match").forEach(e=>e.classList.remove("match"));
+  const q = search.value.trim().toLowerCase();
+  if(!q){ showInfo(0); return; }
+  let id = 0;
+  if(/^#?\d+$/.test(q)) id = parseInt(q.replace("#",""),10);
+  else {
+    id = names.findIndex(n=>n.toLowerCase().includes(q))+1;
+    // then Unown letters / Vivillon patterns, e.g. "unown q", "vivillon polar", "poké ball"
+    if(!id) outer: for(const x of EXTRAS) for(let k=0;k<x.items.length;k++){
+      if(meta(x.base+k).name.toLowerCase().includes(q)){ id=x.base+k; break outer; }
+    }
+  }
+  if(!id||id>TOTAL&&!meta(id)){ showInfo(0); return; }
+  const g = groupEl(id);
+  g.classList.remove("hidden");
+  g.querySelectorAll(`.cell[data-id="${id}"]`).forEach(e=>e.classList.add("match"));
+  showInfo(id);
+  g.scrollIntoView({block:"start"});
+});
+const layoutSel = document.getElementById("layout");
+layoutSel.value = layout;
+layoutSel.addEventListener("change", ()=>{
+  layout = layoutSel.value;
+  localStorage.setItem("dex-layout", layout);
+  if(foundId) showInfo(foundId);
+});
+const genSel = document.getElementById("gen");
+[...GENS, ...EXTRAS.map(x=>[x.title,x.base])].forEach(([n,s])=>{ const o=document.createElement("option"); o.value=s; o.textContent=n; genSel.appendChild(o); });
+genSel.addEventListener("change",()=>{
+  if(!genSel.value) return;
+  const g=groupEl(+genSel.value);
+  g.classList.remove("hidden"); g.scrollIntoView({block:"start"}); genSel.value="";
+});
+
+// ---------- cloud sync ----------
+const statusEl = document.getElementById("status");
+const setStatus=(t,c="")=>{statusEl.textContent=t;statusEl.className=c;};
+const token = ()=>localStorage.getItem("dex-token")||"";
+const headers = ()=>({ "Authorization":"Bearer "+token(), "Content-Type":"application/json" });
+let pushTimer;
+function canSync(){ return API && !API.includes("YOUR-") && token(); }
+
+async function pull(){
+  if(!canSync()){ setStatus(API&&token()?"Local only":"Local only (set up sync)"); return; }
+  setStatus("Syncing…");
+  try{
+    const r = await fetch(API+"/data",{headers:headers()});
+    if(r.status===401){ setStatus("Wrong token","err"); return; }
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if((d.updated||0) > state.updated){
+      state.n=new Set(d.n||[]); state.s=new Set(d.s||[]); state.updated=d.updated;
+      saveLocal(); render();
+    } else if(state.updated > (d.updated||0)){
+      await push(); return;
+    }
+    setStatus("Synced","ok");
+  }catch(e){ setStatus("Sync error (offline?)","err"); }
+}
+function schedulePush(){
+  if(!canSync()) return;
+  setStatus("Saving…");
+  clearTimeout(pushTimer); pushTimer=setTimeout(push,800);
+}
+async function push(){
+  if(!canSync()) return;
+  try{
+    const r = await fetch(API+"/data",{method:"PUT",headers:headers(),body:JSON.stringify(serialize())});
+    if(r.status===401){ setStatus("Wrong token","err"); return; }
+    if(!r.ok) throw new Error(r.status);
+    setStatus("Synced","ok");
+  }catch{ setStatus("Save failed – will retry","err"); setTimeout(push,10000); }
+}
+window.addEventListener("online",pull);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pull(); });
+
+const dlg=document.getElementById("dlg");
+document.getElementById("syncBtn").onclick=()=>{ document.getElementById("token").value=token(); dlg.showModal(); };
+dlg.addEventListener("close",()=>{
+  if(dlg.returnValue==="ok"){
+    localStorage.setItem("dex-token", document.getElementById("token").value.trim());
+    pull();
+  }
+});
+
+// ---------- boot ----------
+(async function(){
+  loadLocal();
+  names = await loadNames();
+  render();
+  pull();
+})();
+</script>
+</body>
+</html>
