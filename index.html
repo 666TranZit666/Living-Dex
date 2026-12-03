@@ -20,13 +20,13 @@
   button:hover{border-color:var(--accent)}
   #status{font-size:12px;color:var(--muted);padding:4px 8px;border:1px solid var(--line);border-radius:999px}
   #status.ok{color:var(--ok)} #status.err{color:#ff6b6b}
-  .bars{max-width:1000px;margin:8px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .bars{max-width:1000px;margin:8px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 10px}
   .bar{font-size:12px;color:var(--muted)}
   .bar .track{height:8px;background:var(--bg);border-radius:99px;overflow:hidden;margin-top:3px;border:1px solid var(--line)}
   .bar .fill{height:100%;width:0;background:var(--accent);transition:width .2s}
   .bar.shiny .fill{background:var(--gold)}
   main{max-width:1000px;margin:12px auto 80px;padding:0 8px}
-  .group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px;scroll-margin-top:290px}
+  .group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px;scroll-margin-top:calc(var(--hdr,160px) + 10px)}
   .group.hidden{display:none}
   .cell{position:relative;display:flex;flex-direction:column;align-items:center;padding:4px 2px 6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:inherit;min-width:0}
   .cell.s{background:var(--goldbg);border-color:#4a3f1c}
@@ -78,8 +78,37 @@
     header{position:static}
     .group{scroll-margin-top:12px}
     #info{position:fixed;left:8px;right:8px;bottom:8px;margin:0;z-index:40;box-shadow:0 4px 18px rgba(0,0,0,.6)}
+    body.hasinfo .fabs{bottom:118px}
   }
   body.viewing .cell{cursor:default}
+  /* ----- sections, navigation ----- */
+  .group.collapsed{display:none}
+  .cell.genstart{box-shadow:-4px 0 0 var(--accent)}
+  .sect{align-items:center;cursor:pointer;user-select:none;scroll-margin-top:calc(var(--hdr,160px) + 10px)}
+  .sect:first-child{margin-top:4px;border-top:0;padding-top:0}
+  .sect:hover h2{color:var(--accent)}
+  .sect .chev{background:none;border:0;padding:0 2px;color:var(--muted);font-size:16px;transition:transform .15s}
+  .sect.closed .chev{transform:rotate(-90deg)}
+  .sect .rng{color:var(--muted);font-size:12px}
+  .sect .mini{margin-left:auto;width:90px;height:6px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+  .sect .mini i{display:block;height:100%;width:0;background:var(--ok)}
+  .sect.done h2::after{content:" ✔";color:var(--ok)}
+  .searchwrap{position:relative}
+  #sugg{position:absolute;top:100%;left:0;z-index:30;list-style:none;margin:4px 0 0;padding:4px;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #sugg li{padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px;white-space:nowrap}
+  #sugg li:hover{background:var(--bg)}
+  #sugg li.more{color:var(--muted);cursor:default}
+  #sugg small{color:var(--muted);margin-right:8px}
+  .fabs{position:fixed;right:12px;bottom:12px;z-index:35;display:none;gap:8px}
+  body.scrolled .fabs{display:flex}
+  .fab{background:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.5);border-radius:99px;padding:8px 14px;max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #secList{max-height:56vh;overflow:auto;margin:6px 0 10px}
+  #secList h4{margin:12px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .secitem{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;margin-bottom:4px;padding:8px 10px}
+  .secitem .c{font-size:12px;color:var(--muted)}
+  .secitem .bar2{grid-column:1/-1;height:4px;background:var(--bg);border-radius:99px;overflow:hidden}
+  .secitem .bar2 i{display:block;height:100%;background:var(--ok)}
+  .secitem.done .t::after{content:" ✔";color:var(--ok)}
   body.viewing .cell:hover{border-color:inherit}
 </style>
 </head>
@@ -87,33 +116,52 @@
 <header>
   <div class="top">
     <h1>Home Living Dex</h1>
-    <input id="search" type="search" placeholder="Name or #" size="10">
-    <select id="gen"><option value="">Jump to gen…</option></select>
+    <div class="searchwrap">
+      <input id="search" type="search" placeholder="Search name or #  ( / )" size="14" autocomplete="off">
+      <ul id="sugg"></ul>
+    </div>
+    <button id="secBtn">☰ Sections</button>
     <select id="layout" title="How your boxes are arranged in HOME">
       <option value="alt">Boxes: alternating rows</option>
       <option value="sep">Boxes: shinies in separate boxes</option>
     </select>
-    <label><input id="hideDone" type="checkbox" style="width:auto;margin:0"> Hide complete</label>
+    <select id="viewMode" title="Filter which rows are shown">
+      <option value="all">Show: everything</option>
+      <option value="incomplete">Hide finished rows</option>
+      <option value="needN">Only rows missing a normal</option>
+      <option value="needS">Only rows missing a shiny</option>
+    </select>
     <button id="findBtn">Find players</button>
     <button id="acctBtn">Sign in</button>
     <span id="status">Local only</span>
   </div>
   <div class="bars">
+    <div class="bar overall" id="barAll" style="grid-column:1/-1">Overall · every form, normal + shiny <span></span><div class="track"><div class="fill"></div></div></div>
     <div class="bar" id="barN">Dex normal <span></span><div class="track"><div class="fill"></div></div></div>
     <div class="bar shiny" id="barS">Dex shiny <span></span><div class="track"><div class="fill"></div></div></div>
-  </div>
-  <div class="bars" style="margin-top:6px">
     <div class="bar" id="barXN">Other forms · normal <span></span><div class="track"><div class="fill"></div></div></div>
     <div class="bar shiny" id="barXS">Other forms · shiny <span></span><div class="track"><div class="fill"></div></div></div>
-  </div>
-  <div class="bars" style="margin-top:6px;grid-template-columns:1fr">
-    <div class="bar overall" id="barAll">Overall · every form, normal + shiny <span></span><div class="track"><div class="fill"></div></div></div>
   </div>
   <div id="viewbar"></div>
   <div id="info"></div>
 </header>
 <div id="tip"></div>
 <main id="grid"></main>
+<div class="fabs">
+  <button id="fabSec" class="fab" aria-label="Open sections menu">☰ <span id="curSec">Sections</span></button>
+  <button id="fabTop" class="fab" aria-label="Back to top">↑</button>
+</div>
+
+<dialog id="secDlg">
+  <h3>Sections</h3>
+  <div class="row" style="justify-content:flex-start">
+    <button type="button" id="expAll">Expand all</button>
+    <button type="button" id="colAll">Collapse all</button>
+    <button type="button" id="topBtn">↑ Top</button>
+  </div>
+  <div id="secList"></div>
+  <div class="row"><button type="button" id="secClose">Close</button></div>
+</dialog>
 
 <dialog id="authDlg">
   <form id="authForm">
@@ -328,6 +376,7 @@ function cell(id, shiny){
   const m = id ? meta(id) : null;
   if(!m){ b.className+=" empty"; b.disabled=true; return b; }
   b.dataset.id=id; b.dataset.s = shiny?1:0;
+  if(GEN_STARTS.has(id) && id>1 && (id-1)%PER_ROW!==0) b.classList.add("genstart"); // first Pokémon of a new generation, mid-row
   b.setAttribute("aria-label", `#${m.num} ${m.name}${shiny?" shiny":""}`);
   b.innerHTML = `${shiny?'<span class="star">★</span>':''}<span class="tick">✔</span>
     <img loading="lazy" alt="" ${m.file?`src="${SPR}${shiny?"shiny/":""}${m.file}.png"`:""}>
@@ -379,35 +428,79 @@ const sprObs = new IntersectionObserver(entries=>{
 grid.addEventListener("error", e=>{
   if(e.target.tagName==="IMG") e.target.closest(".cell")?.classList.add("noimg");
 }, true);
-function addGroup(frag, g, ids){
+// ---------- sections: generations + extra forms ----------
+const range = (a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const GEN_LIST = GENS.map(([title,start],i)=>({ key:"g"+(i+1), title, start, end:(GENS[i+1]?GENS[i+1][1]-1:TOTAL) }));
+const SECS = [
+  ...GEN_LIST.map(g=>({ key:g.key, title:g.title, kind:"dex", ids:range(g.start,g.end), range:`#${g.start}–${g.end}` })),
+  ...EXTRAS.map(x=>({ key:x.key, title:x.title, kind:"extra", ids:x.items.map((_,k)=>x.base+k), range:`${x.items.length} forms` })),
+];
+const SEC_BY_KEY = Object.fromEntries(SECS.map(s=>[s.key,s]));
+const GEN_STARTS = new Set(GEN_LIST.map(g=>g.start));
+// Rows stay continuous so your box math doesn't change. A generation's heading goes above the row where it
+// mostly begins; the first Pokémon of a generation that starts mid-row gets a blue marker on its left edge.
+const genStartGroup = s => Math.floor((s-1)/PER_ROW) + (((s-1)%PER_ROW)<=3 ? 0 : 1);
+const GEN_AT_GROUP = {}; GEN_LIST.forEach(g=>{ GEN_AT_GROUP[genStartGroup(g.start)] = g.key; });
+
+function addGroup(frag, g, ids, sec){
   const div = document.createElement("div");
-  div.className="group"; div.dataset.g=g; div.dataset.ids=ids.filter(Boolean).join(","); div.id="g"+g;
+  div.className="group"; div.dataset.g=g; div.dataset.sec=sec; div.dataset.ids=ids.filter(Boolean).join(","); div.id="g"+g;
   for(let i=0;i<PER_ROW;i++) div.appendChild(cell(ids[i],false));
   for(let i=0;i<PER_ROW;i++) div.appendChild(cell(ids[i],true));
   frag.appendChild(div);
+}
+function secHeading(sec){
+  const h = document.createElement("div");
+  h.className="sect"; h.dataset.sec=sec.key; h.id="sec-"+sec.key;
+  h.innerHTML='<button type="button" class="chev" aria-label="Collapse or expand this section">▾</button><h2></h2><small class="rng"></small><span class="cnt"></span><span class="mini"><i></i></span>';
+  h.querySelector("h2").textContent=sec.title;
+  h.querySelector(".rng").textContent=sec.range;
+  return h;
 }
 function render(){
   grid.innerHTML="";
   const frag = document.createDocumentFragment();
   const groups = Math.ceil(TOTAL/PER_ROW);
+  let cur = null;
   for(let g=0; g<groups; g++){
+    if(GEN_AT_GROUP[g]){ cur = GEN_AT_GROUP[g]; frag.appendChild(secHeading(SEC_BY_KEY[cur])); }
     const ids=[]; for(let i=0;i<PER_ROW;i++){ const id=g*PER_ROW+i+1; ids.push(id<=TOTAL?id:0); }
-    addGroup(frag,g,ids);
+    addGroup(frag,g,ids,cur);
   }
   EXTRAS.forEach(x=>{
-    const h = document.createElement("div");
-    h.className="sect"; h.innerHTML=`<h2>${x.title}</h2><span class="cnt" data-x="${x.key}"></span>`;
-    frag.appendChild(h);
+    frag.appendChild(secHeading(SEC_BY_KEY[x.key]));
     const n = x.items.length, first = x.slotStart/PER_ROW;
     for(let j=0;j<Math.ceil(n/PER_ROW);j++){
       const ids=[]; for(let i=0;i<PER_ROW;i++){ const k=j*PER_ROW+i; ids.push(k<n?x.base+k:0); }
-      addGroup(frag, first+j, ids);
+      addGroup(frag, first+j, ids, x.key);
     }
   });
   grid.appendChild(frag);
-  applyHide(); updateBars();
+  applyCollapse(); applyHide(); updateBars(); setHdr(); updateCur();
 }
+
+// collapse / expand
+const collapsed = new Set((()=>{ try{ return JSON.parse(localStorage.getItem("dex-collapsed")||"[]"); }catch{ return []; } })());
+const saveCollapsed = ()=>{ try{ localStorage.setItem("dex-collapsed", JSON.stringify([...collapsed])); }catch{} };
+function applyCollapse(){
+  grid.querySelectorAll(".group").forEach(g=>g.classList.toggle("collapsed", collapsed.has(g.dataset.sec)));
+  grid.querySelectorAll(".sect").forEach(s=>s.classList.toggle("closed", collapsed.has(s.dataset.sec)));
+}
+function toggleSec(key){ collapsed.has(key)?collapsed.delete(key):collapsed.add(key); saveCollapsed(); applyCollapse(); }
+function setAllCollapsed(on){ collapsed.clear(); if(on) SECS.forEach(s=>collapsed.add(s.key)); saveCollapsed(); applyCollapse(); }
+function reveal(g){
+  if(collapsed.has(g.dataset.sec)){ collapsed.delete(g.dataset.sec); saveCollapsed(); applyCollapse(); }
+  g.classList.remove("hidden");
+}
+function jumpSec(key){
+  if(collapsed.has(key)){ collapsed.delete(key); saveCollapsed(); applyCollapse(); }
+  const el = document.getElementById("sec-"+key);
+  if(el) el.scrollIntoView({block:"start"});
+}
+
 grid.addEventListener("click", e=>{
+  const sh = e.target.closest(".sect");
+  if(sh){ toggleSec(sh.dataset.sec); return; }
   if(VIEW) return; // viewing someone else: read-only
   const c = e.target.closest(".cell"); if(!c||c.disabled) return;
   const id = +c.dataset.id, set = c.dataset.s==="1"?state.s:state.n;
@@ -423,32 +516,45 @@ function updateBars(){
     el.querySelector("span").textContent=`${n} / ${total} (${(n/total*100).toFixed(1)}%)`;
     el.querySelector(".fill").style.width=(n/total*100)+"%";
   };
-  const dexCount = set_ => { let c=0; set_.forEach(i=>{ if(i<=TOTAL) c++; }); return c; };
-  set("barN",dexCount(state.n)); set("barS",dexCount(state.s));
-  let xn=0, xs=0;
-  EXTRAS.forEach(x=>{
-    let n=0,s=0; for(let k=0;k<x.items.length;k++){ if(state.n.has(x.base+k)) n++; if(state.s.has(x.base+k)) s++; }
-    xn+=n; xs+=s;
-    const el = grid.querySelector(`.cnt[data-x="${x.key}"]`);
-    if(el) el.textContent = `${n}/${x.items.length} normal · ★ ${s}/${x.items.length} shiny`;
+  let dn=0, ds=0, xn=0, xs=0;
+  SECS.forEach(sec=>{
+    let n=0, s=0;
+    sec.ids.forEach(id=>{ if(state.n.has(id)) n++; if(state.s.has(id)) s++; });
+    sec.n=n; sec.s=s;
+    if(sec.kind==="dex"){ dn+=n; ds+=s; } else { xn+=n; xs+=s; }
+    const total=sec.ids.length, h=document.getElementById("sec-"+sec.key);
+    if(h){
+      h.querySelector(".cnt").textContent=`${n}/${total} · ★ ${s}/${total}`;
+      h.querySelector(".mini i").style.width=((n+s)/(2*total)*100)+"%";
+      h.classList.toggle("done", n===total && s===total);
+    }
   });
+  set("barN",dn); set("barS",ds);
   set("barXN",xn,EXTRA_TOTAL); set("barXS",xs,EXTRA_TOTAL);
-  // overall: every form, normal + shiny
-  const dn=dexCount(state.n), ds=dexCount(state.s), per=TOTAL+EXTRA_TOTAL, all=per*2, got=dn+ds+xn+xs;
+  const per=TOTAL+EXTRA_TOTAL, all=per*2, got=dn+ds+xn+xs;
   const o=document.getElementById("barAll");
   o.querySelector("span").textContent=`${got} / ${all} (${(got/all*100).toFixed(1)}%) · normal ${dn+xn}/${per} · ★ shiny ${ds+xs}/${per}`;
   o.querySelector(".fill").style.width=(got/all*100)+"%";
+  if(secDlg.open) buildSecMenu();
 }
-function groupDone(el){
+
+// filter: which rows are shown
+const viewSel = document.getElementById("viewMode");
+let viewMode = localStorage.getItem("dex-filter") || "all";
+if(![...viewSel.options].some(o=>o.value===viewMode)) viewMode="all";
+viewSel.value = viewMode;
+function groupHidden(el){
+  if(viewMode==="all") return false;
   const ids = el.dataset.ids.split(",").map(Number);
-  return ids.every(id=>state.n.has(id)&&state.s.has(id));
+  if(viewMode==="needN") return ids.every(id=>state.n.has(id));
+  if(viewMode==="needS") return ids.every(id=>state.s.has(id));
+  return ids.every(id=>state.n.has(id)&&state.s.has(id)); // incomplete
 }
 function applyHide(only){
-  const hide = document.getElementById("hideDone").checked;
   const groups = only?[only]:grid.querySelectorAll(".group");
-  groups.forEach(el=>el.classList.toggle("hidden", hide && groupDone(el)));
+  groups.forEach(el=>el.classList.toggle("hidden", groupHidden(el)));
 }
-document.getElementById("hideDone").addEventListener("change",()=>applyHide());
+viewSel.addEventListener("change",()=>{ viewMode=viewSel.value; localStorage.setItem("dex-filter",viewMode); applyHide(); });
 
 // ---------- search / jump ----------
 const search = document.getElementById("search");
@@ -456,6 +562,7 @@ const info = document.getElementById("info");
 let foundId = 0;
 function showInfo(id){
   foundId = id;
+  document.body.classList.toggle("hasinfo", !!id);
   if(!id){ info.style.display="none"; return; }
   const n = locate(id,false), s = locate(id,true), m = meta(id);
   info.innerHTML = `<button class="close" aria-label="Close">×</button>
@@ -464,25 +571,52 @@ function showInfo(id){
   info.style.display="block";
 }
 info.addEventListener("click", e=>{ if(e.target.closest(".close")){ showInfo(0); search.value=""; grid.querySelectorAll(".match").forEach(x=>x.classList.remove("match")); } });
-search.addEventListener("input", ()=>{
-  grid.querySelectorAll(".match").forEach(e=>e.classList.remove("match"));
-  const q = search.value.trim().toLowerCase();
-  if(!q){ showInfo(0); return; }
-  let id = 0;
-  if(/^#?\d+$/.test(q)) id = parseInt(q.replace("#",""),10);
-  else {
-    id = names.findIndex(n=>n.toLowerCase().includes(q))+1;
-    // then Unown letters / Vivillon patterns, e.g. "unown q", "vivillon polar", "poké ball"
-    if(!id) outer: for(const x of EXTRAS) for(let k=0;k<x.items.length;k++){
-      if(meta(x.base+k).name.toLowerCase().includes(q)){ id=x.base+k; break outer; }
-    }
+const sugg = document.getElementById("sugg");
+function findMatches(q){
+  if(/^#?\d+$/.test(q)){ const id=parseInt(q.replace("#",""),10); return id>=1&&id<=TOTAL?[id]:[]; }
+  const starts=[], inc=[];
+  names.forEach((n,i)=>{ const l=n.toLowerCase(); if(l.startsWith(q)) starts.push(i+1); else if(l.includes(q)) inc.push(i+1); });
+  const out=[...starts,...inc];
+  // then Unown letters / Vivillon patterns / regional + other forms, e.g. "unown q", "polar", "alolan vulpix"
+  for(const x of EXTRAS) for(let k=0;k<x.items.length;k++){
+    if(meta(x.base+k).name.toLowerCase().includes(q)) out.push(x.base+k);
   }
-  if(!id||id>TOTAL&&!meta(id)){ showInfo(0); return; }
-  const g = groupEl(id);
-  g.classList.remove("hidden");
+  return out;
+}
+function goTo(id){
+  grid.querySelectorAll(".match").forEach(e=>e.classList.remove("match"));
+  const g = groupEl(id); if(!g) return;
+  reveal(g);
   g.querySelectorAll(`.cell[data-id="${id}"]`).forEach(e=>e.classList.add("match"));
   showInfo(id);
   g.scrollIntoView({block:"start"});
+}
+function renderSugg(list){
+  sugg.textContent="";
+  if(list.length<2){ sugg.style.display="none"; return; }
+  list.slice(0,8).forEach(id=>{
+    const m=meta(id), li=document.createElement("li"), s=document.createElement("small");
+    s.textContent="#"+m.num; li.append(s, document.createTextNode(m.name));
+    li.addEventListener("mousedown",ev=>{ ev.preventDefault(); sugg.style.display="none"; goTo(id); });
+    sugg.appendChild(li);
+  });
+  if(list.length>8){ const li=document.createElement("li"); li.className="more"; li.textContent=`+${list.length-8} more: keep typing`; sugg.appendChild(li); }
+  sugg.style.display="block";
+}
+search.addEventListener("input", ()=>{
+  grid.querySelectorAll(".match").forEach(e=>e.classList.remove("match"));
+  const q = search.value.trim().toLowerCase();
+  if(!q){ showInfo(0); renderSugg([]); return; }
+  const list = findMatches(q);
+  if(!list.length){ showInfo(0); renderSugg([]); return; }
+  goTo(list[0]); renderSugg(list);
+});
+search.addEventListener("keydown", e=>{ if(e.key==="Escape"){ sugg.style.display="none"; search.blur(); } });
+search.addEventListener("blur", ()=>setTimeout(()=>{ sugg.style.display="none"; },120));
+document.addEventListener("keydown", e=>{
+  if(e.key==="/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.querySelector("dialog[open]")){
+    e.preventDefault(); search.focus(); search.select();
+  }
 });
 const layoutSel = document.getElementById("layout");
 layoutSel.value = layout;
@@ -491,13 +625,57 @@ layoutSel.addEventListener("change", ()=>{
   localStorage.setItem("dex-layout", layout);
   if(foundId) showInfo(foundId);
 });
-const genSel = document.getElementById("gen");
-[...GENS, ...EXTRAS.map(x=>[x.title,x.base])].forEach(([n,s])=>{ const o=document.createElement("option"); o.value=s; o.textContent=n; genSel.appendChild(o); });
-genSel.addEventListener("change",()=>{
-  if(!genSel.value) return;
-  const g=groupEl(+genSel.value);
-  g.classList.remove("hidden"); g.scrollIntoView({block:"start"}); genSel.value="";
-});
+
+// ---------- navigation: sections menu, floating buttons, "where am I" ----------
+const secDlg = document.getElementById("secDlg");
+const headerEl = document.querySelector("header");
+function setHdr(){
+  const sticky = getComputedStyle(headerEl).position==="sticky";
+  document.documentElement.style.setProperty("--hdr", (sticky?headerEl.offsetHeight:0)+"px");
+}
+new ResizeObserver(setHdr).observe(headerEl);
+window.addEventListener("resize", setHdr);
+
+function buildSecMenu(){
+  const list = document.getElementById("secList"); list.textContent="";
+  const add = (label, kind)=>{
+    const h4=document.createElement("h4"); h4.textContent=label; list.appendChild(h4);
+    SECS.filter(s=>s.kind===kind).forEach(sec=>{
+      const total=sec.ids.length, b=document.createElement("button");
+      b.type="button"; b.className="secitem"+(sec.n===total&&sec.s===total?" done":"");
+      b.innerHTML='<span class="t"></span><span class="c"></span><span class="bar2"><i></i></span>';
+      b.querySelector(".t").textContent=sec.title;
+      b.querySelector(".c").textContent=`${sec.n||0}/${total} · ★ ${sec.s||0}/${total}`;
+      b.querySelector("i").style.width=(((sec.n||0)+(sec.s||0))/(2*total)*100)+"%";
+      b.addEventListener("click",()=>{ secDlg.close(); jumpSec(sec.key); });
+      list.appendChild(b);
+    });
+  };
+  add("Main dex by generation","dex"); add("Other forms","extra");
+}
+function openSecMenu(){ buildSecMenu(); secDlg.showModal(); }
+document.getElementById("secBtn").onclick = openSecMenu;
+document.getElementById("fabSec").onclick = openSecMenu;
+document.getElementById("secClose").onclick = ()=>secDlg.close();
+document.getElementById("expAll").onclick = ()=>setAllCollapsed(false);
+document.getElementById("colAll").onclick = ()=>{ setAllCollapsed(true); secDlg.close(); window.scrollTo({top:0}); };
+const toTop = ()=>window.scrollTo({top:0,behavior:"smooth"});
+document.getElementById("topBtn").onclick = ()=>{ secDlg.close(); toTop(); };
+document.getElementById("fabTop").onclick = toTop;
+
+function updateCur(){
+  document.body.classList.toggle("scrolled", window.scrollY>400);
+  const sticky = getComputedStyle(headerEl).position==="sticky";
+  const line = (sticky?headerEl.offsetHeight:0) + 40;
+  let cur = null;
+  for(const s of grid.querySelectorAll(".sect")){
+    if(s.getBoundingClientRect().top <= line) cur = s; else break;
+  }
+  const sec = cur && SEC_BY_KEY[cur.dataset.sec];
+  document.getElementById("curSec").textContent = sec ? sec.title : "Sections";
+}
+let rafP = 0;
+window.addEventListener("scroll", ()=>{ if(rafP) return; rafP=requestAnimationFrame(()=>{ rafP=0; updateCur(); }); }, {passive:true});
 
 // ---------- accounts & cloud sync ----------
 const $ = id => document.getElementById(id);
