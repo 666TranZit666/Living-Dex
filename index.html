@@ -26,7 +26,7 @@
   .bar .fill{height:100%;width:0;background:var(--accent);transition:width .2s}
   .bar.shiny .fill{background:var(--gold)}
   main{max-width:1000px;margin:12px auto 80px;padding:0 8px}
-  .group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px;scroll-margin-top:230px}
+  .group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px;scroll-margin-top:290px}
   .group.hidden{display:none}
   .cell{position:relative;display:flex;flex-direction:column;align-items:center;padding:4px 2px 6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:inherit;min-width:0}
   .cell.s{background:var(--goldbg);border-color:#4a3f1c}
@@ -60,6 +60,27 @@
   dialog::backdrop{background:rgba(0,0,0,.6)}
   dialog input{width:100%;margin:6px 0 12px}
   dialog p{color:var(--muted);font-size:13px}
+  dialog h3{margin-top:0}
+  dialog .row{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+  dialog .link{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;margin-right:auto}
+  dialog label.chk{display:flex;gap:8px;align-items:center;margin:8px 0;color:var(--text);font-size:13px}
+  dialog label.chk input{width:auto;margin:0}
+  #authErr{color:#ff6b6b;font-size:13px;min-height:1.2em;margin:-4px 0 8px}
+  #acctLink{font-size:12px;word-break:break-all}
+  #findList{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto;color:var(--muted);font-size:13px}
+  #findList a{color:var(--text);text-decoration:none;padding:7px 10px;border-radius:8px;border:1px solid var(--line);margin-bottom:4px}
+  #findList a:hover{border-color:var(--accent)}
+  dialog{width:min(92vw,420px)}
+  #viewbar{display:none;max-width:1000px;margin:8px auto 0;padding:8px 12px;border:1px solid var(--gold);border-radius:10px;background:var(--goldbg);font-size:13px}
+  #viewbar a{color:var(--accent);margin-left:6px}
+  .bar.overall .fill{background:var(--ok)}
+  @media (max-width:640px){
+    header{position:static}
+    .group{scroll-margin-top:12px}
+    #info{position:fixed;left:8px;right:8px;bottom:8px;margin:0;z-index:40;box-shadow:0 4px 18px rgba(0,0,0,.6)}
+  }
+  body.viewing .cell{cursor:default}
+  body.viewing .cell:hover{border-color:inherit}
 </style>
 </head>
 <body>
@@ -73,7 +94,8 @@
       <option value="sep">Boxes: shinies in separate boxes</option>
     </select>
     <label><input id="hideDone" type="checkbox" style="width:auto;margin:0"> Hide complete</label>
-    <button id="syncBtn">Sync setup</button>
+    <button id="findBtn">Find players</button>
+    <button id="acctBtn">Sign in</button>
     <span id="status">Local only</span>
   </div>
   <div class="bars">
@@ -84,21 +106,45 @@
     <div class="bar" id="barXN">Other forms · normal <span></span><div class="track"><div class="fill"></div></div></div>
     <div class="bar shiny" id="barXS">Other forms · shiny <span></span><div class="track"><div class="fill"></div></div></div>
   </div>
+  <div class="bars" style="margin-top:6px;grid-template-columns:1fr">
+    <div class="bar overall" id="barAll">Overall · every form, normal + shiny <span></span><div class="track"><div class="fill"></div></div></div>
+  </div>
+  <div id="viewbar"></div>
   <div id="info"></div>
 </header>
 <div id="tip"></div>
 <main id="grid"></main>
 
-<dialog id="dlg">
-  <form method="dialog">
-    <h3 style="margin-top:0">Cloud sync</h3>
-    <p>Enter the secret token you set on your Cloudflare Worker. It's stored only in this browser. Leave blank to stay local-only.</p>
-    <input id="token" type="password" placeholder="Secret token" autocomplete="off">
-    <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button value="cancel">Cancel</button>
-      <button id="saveTok" value="ok">Save &amp; sync</button>
+<dialog id="authDlg">
+  <form id="authForm">
+    <h3 id="authTitle">Sign in</h3>
+    <input id="authUser" placeholder="Username" autocomplete="username" required minlength="3" maxlength="24" autocapitalize="none" spellcheck="false">
+    <input id="authPass" type="password" placeholder="Password" required minlength="8" maxlength="128">
+    <p id="authHint" style="display:none">Username: 3–24 letters, numbers, . _ -<br>Password: at least 8 characters. There's no email, so <b>there's no password reset</b>: keep it somewhere safe.</p>
+    <div id="authErr" role="alert"></div>
+    <div class="row">
+      <button type="button" class="link" id="authSwitch">No account? Create one</button>
+      <button type="button" id="authCancel">Cancel</button>
+      <button type="submit" id="authSubmit">Sign in</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="acctDlg">
+  <h3>Signed in as <span id="acctName"></span></h3>
+  <label class="chk"><input type="checkbox" id="pubChk" checked> Public profile: others can find me and view (not edit) my progress</label>
+  <p>Your page: <a id="acctLink" href="#"></a></p>
+  <div class="row">
+    <button type="button" id="logoutBtn">Log out</button>
+    <button type="button" id="acctClose">Close</button>
+  </div>
+</dialog>
+
+<dialog id="findDlg">
+  <h3>Find players</h3>
+  <input id="findQ" type="search" placeholder="Start of a username" autocomplete="off" autocapitalize="none">
+  <div id="findList"></div>
+  <div class="row"><button type="button" id="findClose">Close</button></div>
 </dialog>
 
 <script src="config.js"></script>
@@ -107,6 +153,7 @@ const TOTAL = 1025, PER_ROW = 6;
 const SPR = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/";
 const GENS = [["Gen 1 Kanto",1],["Gen 2 Johto",152],["Gen 3 Hoenn",252],["Gen 4 Sinnoh",387],["Gen 5 Unova",494],["Gen 6 Kalos",650],["Gen 7 Alola",722],["Gen 8 Galar/Hisui",810],["Gen 9 Paldea",906]];
 const API = (window.CONFIG && window.CONFIG.API_URL || "").replace(/\/$/, "");
+const VIEW = (new URLSearchParams(location.search).get("u")||"").trim().toLowerCase(); // ?u=name => read-only profile
 
 const state = { n:new Set(), s:new Set(), updated:0 };
 let names = [];
@@ -361,6 +408,7 @@ function render(){
   applyHide(); updateBars();
 }
 grid.addEventListener("click", e=>{
+  if(VIEW) return; // viewing someone else: read-only
   const c = e.target.closest(".cell"); if(!c||c.disabled) return;
   const id = +c.dataset.id, set = c.dataset.s==="1"?state.s:state.n;
   set.has(id)?set.delete(id):set.add(id);
@@ -385,6 +433,11 @@ function updateBars(){
     if(el) el.textContent = `${n}/${x.items.length} normal · ★ ${s}/${x.items.length} shiny`;
   });
   set("barXN",xn,EXTRA_TOTAL); set("barXS",xs,EXTRA_TOTAL);
+  // overall: every form, normal + shiny
+  const dn=dexCount(state.n), ds=dexCount(state.s), per=TOTAL+EXTRA_TOTAL, all=per*2, got=dn+ds+xn+xs;
+  const o=document.getElementById("barAll");
+  o.querySelector("span").textContent=`${got} / ${all} (${(got/all*100).toFixed(1)}%) · normal ${dn+xn}/${per} · ★ shiny ${ds+xs}/${per}`;
+  o.querySelector(".fill").style.width=(got/all*100)+"%";
 }
 function groupDone(el){
   const ids = el.dataset.ids.split(",").map(Number);
@@ -446,22 +499,39 @@ genSel.addEventListener("change",()=>{
   g.classList.remove("hidden"); g.scrollIntoView({block:"start"}); genSel.value="";
 });
 
-// ---------- cloud sync ----------
-const statusEl = document.getElementById("status");
+// ---------- accounts & cloud sync ----------
+const $ = id => document.getElementById(id);
+const statusEl = $("status");
 const setStatus=(t,c="")=>{statusEl.textContent=t;statusEl.className=c;};
-const token = ()=>localStorage.getItem("dex-token")||"";
-const headers = ()=>({ "Authorization":"Bearer "+token(), "Content-Type":"application/json" });
+const sess = {
+  get token(){ return localStorage.getItem("dex-session")||""; },
+  get user(){ return localStorage.getItem("dex-user")||""; },
+  set(t,u){ localStorage.setItem("dex-session",t); localStorage.setItem("dex-user",u); },
+  clear(){ ["dex-session","dex-user","dex-token"].forEach(k=>localStorage.removeItem(k)); }
+};
+const apiOk = ()=> API && !API.includes("YOUR-");
+const headers = ()=>({ "Authorization":"Bearer "+sess.token, "Content-Type":"application/json" });
+const profileUrl = n => location.pathname+"?u="+encodeURIComponent(n);
 let pushTimer;
-function canSync(){ return API && !API.includes("YOUR-") && token(); }
+function canSync(){ return !VIEW && apiOk() && !!sess.token; }
 
-async function pull(){
-  if(!canSync()){ setStatus(API&&token()?"Local only":"Local only (set up sync)"); return; }
+const acctBtn = $("acctBtn");
+function updateAcctBtn(){ acctBtn.textContent = sess.user ? "👤 "+sess.user : "Sign in"; }
+function expired(){ sess.clear(); updateAcctBtn(); setStatus("Signed out – please sign in again","err"); }
+
+async function pull(merge=false){
+  if(!canSync()){ setStatus(!apiOk()?"Local only (set up sync)":"Local only – sign in to save online"); return; }
   setStatus("Syncing…");
   try{
     const r = await fetch(API+"/data",{headers:headers()});
-    if(r.status===401){ setStatus("Wrong token","err"); return; }
+    if(r.status===401){ expired(); return; }
     if(!r.ok) throw new Error(r.status);
     const d = await r.json();
+    if(merge && (d.updated||0)>0 && state.updated>0){
+      // just signed in on a device that already had progress: combine both instead of overwriting either
+      (d.n||[]).forEach(i=>state.n.add(i)); (d.s||[]).forEach(i=>state.s.add(i));
+      state.updated = Date.now(); saveLocal(); render(); await push(); return;
+    }
     if((d.updated||0) > state.updated){
       state.n=new Set(d.n||[]); state.s=new Set(d.s||[]); state.updated=d.updated;
       saveLocal(); render();
@@ -480,27 +550,119 @@ async function push(){
   if(!canSync()) return;
   try{
     const r = await fetch(API+"/data",{method:"PUT",headers:headers(),body:JSON.stringify(serialize())});
-    if(r.status===401){ setStatus("Wrong token","err"); return; }
-    if(!r.ok) throw new Error(r.status);
+    if(r.status===401){ expired(); return; }
+    if(!r.ok && r.status!==409) throw new Error(r.status);
     setStatus("Synced","ok");
   }catch{ setStatus("Save failed – will retry","err"); setTimeout(push,10000); }
 }
-window.addEventListener("online",pull);
+window.addEventListener("online",()=>pull());
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pull(); });
 
-const dlg=document.getElementById("dlg");
-document.getElementById("syncBtn").onclick=()=>{ document.getElementById("token").value=token(); dlg.showModal(); };
-dlg.addEventListener("close",()=>{
-  if(dlg.returnValue==="ok"){
-    localStorage.setItem("dex-token", document.getElementById("token").value.trim());
-    pull();
-  }
+// ----- sign in / sign up -----
+const authDlg=$("authDlg"), acctDlg=$("acctDlg"), findDlg=$("findDlg");
+let authMode="login";
+function setMode(m){
+  authMode=m;
+  $("authTitle").textContent = m==="login"?"Sign in":"Create account";
+  $("authSubmit").textContent = m==="login"?"Sign in":"Sign up";
+  $("authSwitch").textContent = m==="login"?"No account? Create one":"Have an account? Sign in";
+  $("authPass").autocomplete = m==="login"?"current-password":"new-password";
+  $("authHint").style.display = m==="login"?"none":"block";
+  $("authErr").textContent="";
+}
+$("authSwitch").onclick=()=>setMode(authMode==="login"?"signup":"login");
+$("authCancel").onclick=()=>authDlg.close();
+$("authForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const btn=$("authSubmit"); btn.disabled=true; $("authErr").textContent="";
+  try{
+    const r = await fetch(API+"/"+authMode,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({username:$("authUser").value,password:$("authPass").value})});
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||"Something went wrong");
+    sess.set(d.token,d.username);
+    $("authPass").value="";
+    authDlg.close(); updateAcctBtn(); pull(true);
+  }catch(err){
+    $("authErr").textContent = err instanceof TypeError ? "Can't reach the server (check config.js / ALLOWED_ORIGIN)." : err.message;
+  }finally{ btn.disabled=false; }
 });
+
+acctBtn.onclick=async ()=>{
+  if(!apiOk()){ alert("Online sync isn't set up yet: add your Worker URL to config.js."); return; }
+  if(!sess.token){ setMode("login"); authDlg.showModal(); return; }
+  $("acctName").textContent = sess.user;
+  const link=$("acctLink"); link.href=profileUrl(sess.user); link.textContent=location.origin+profileUrl(sess.user);
+  acctDlg.showModal();
+  try{
+    const r=await fetch(API+"/me",{headers:headers()});
+    if(r.status===401){ acctDlg.close(); expired(); return; }
+    if(r.ok) $("pubChk").checked = (await r.json()).public;
+  }catch{}
+};
+$("pubChk").addEventListener("change", async e=>{
+  const box=e.target, want=box.checked;
+  try{
+    const r=await fetch(API+"/settings",{method:"PUT",headers:headers(),body:JSON.stringify({public:want})});
+    if(r.status===401){ acctDlg.close(); expired(); box.checked=!want; return; }
+    if(!r.ok) throw new Error();
+  }catch{ box.checked=!want; alert("Couldn't change that setting. Try again."); }
+});
+$("acctClose").onclick=()=>acctDlg.close();
+$("logoutBtn").onclick=async ()=>{
+  if(!confirm("Log out? Your progress stays saved in your account; this device's copy will be cleared.")) return;
+  clearTimeout(pushTimer);
+  await push();
+  try{ await fetch(API+"/logout",{method:"POST",headers:headers()}); }catch{}
+  sess.clear();
+  state.n=new Set(); state.s=new Set(); state.updated=0; saveLocal();
+  acctDlg.close(); updateAcctBtn(); render(); setStatus("Local only – sign in to save online");
+};
+
+// ----- find players -----
+let findT;
+async function runFind(){
+  const q=$("findQ").value.trim(), box=$("findList");
+  box.textContent="Searching…";
+  try{
+    const r=await fetch(API+"/users?q="+encodeURIComponent(q));
+    const d=await r.json();
+    box.textContent="";
+    if(!d.users||!d.users.length){ box.textContent = q?"No public players match that.":"No public players yet."; return; }
+    d.users.forEach(n=>{ const a=document.createElement("a"); a.href=profileUrl(n); a.textContent=n; box.appendChild(a); });
+  }catch{ box.textContent="Couldn't search right now."; }
+}
+$("findBtn").onclick=()=>{
+  if(!apiOk()){ alert("Online features aren't set up yet: add your Worker URL to config.js."); return; }
+  findDlg.showModal(); $("findQ").focus(); runFind();
+};
+$("findQ").addEventListener("input",()=>{ clearTimeout(findT); findT=setTimeout(runFind,250); });
+$("findClose").onclick=()=>findDlg.close();
+
+// ----- read-only profile view -----
+async function bootView(){
+  document.body.classList.add("viewing");
+  acctBtn.style.display="none"; statusEl.textContent="Read-only";
+  document.title = VIEW+" – Home Living Dex";
+  const bar=$("viewbar"); bar.style.display="block";
+  let d=null;
+  try{ if(apiOk()){ const r=await fetch(API+"/u/"+encodeURIComponent(VIEW)); if(r.ok) d=await r.json(); } }catch{}
+  if(!d){
+    bar.innerHTML=`No public profile named <b id="vName"></b>. <a href="${location.pathname}">Back to my dex</a>`;
+    $("vName").textContent=VIEW; render(); return;
+  }
+  state.n=new Set(d.n||[]); state.s=new Set(d.s||[]); state.updated=d.updated||0;
+  bar.innerHTML=`Viewing <b id="vName"></b>'s progress · read-only · <a href="${location.pathname}">Back to my dex</a>`;
+  $("vName").textContent=d.username;
+  render();
+}
 
 // ---------- boot ----------
 (async function(){
-  loadLocal();
   names = await loadNames();
+  if(VIEW){ await bootView(); return; }
+  loadLocal();
+  updateAcctBtn();
   render();
   pull();
 })();
